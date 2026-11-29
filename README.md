@@ -89,6 +89,66 @@ ORCHESTRATE_CA_BUNDLE=/path/to/private-ca.pem
 bundle is also optional; when omitted, the system trust store is used. TLS
 verification remains enabled whenever these routing options are used.
 
+## Verifying webhooks
+
+Orqex signs every webhook with the [Standard Webhooks](https://www.standardwebhooks.com/)
+scheme: `webhook-id`, `webhook-timestamp` and `webhook-signature` headers. Each webhook URL
+(a pulse, or the `webhook_url` of a payment intent, payout or refund) has its own `whsec_` secret,
+shown in the Orqex dashboard. The former `x-orqex-signature` header is no longer sent.
+
+Always verify the raw body exactly as received. Never decode and re-encode the JSON first:
+the signature covers the original bytes.
+
+```php
+use Orqex\Orchestrate\Exception\WebhookVerificationException;
+use Orqex\Orchestrate\Webhook\Webhook;
+
+$webhook = new Webhook('whsec_...');
+
+try {
+    $event = $webhook->verify(file_get_contents('php://input'), getallheaders());
+} catch (WebhookVerificationException $e) {
+    http_response_code(400);
+    exit;
+}
+
+// $event is the decoded JSON payload.
+```
+
+Deliveries older or newer than five minutes are rejected; pass a second argument to change
+the tolerance in seconds. A PSR-7 request can be checked with `$webhook->verifyRequest($request)`.
+
+In Laravel:
+
+```php
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Orqex\Orchestrate\Exception\WebhookVerificationException;
+use Orqex\Orchestrate\Webhook\Webhook;
+
+final class OrqexWebhookController
+{
+    public function __invoke(Request $request): Response
+    {
+        $webhook = new Webhook(config('services.orqex.payments_webhook_secret'));
+
+        try {
+            $event = $webhook->verify($request->getContent(), $request->headers->all());
+        } catch (WebhookVerificationException) {
+            abort(400);
+        }
+
+        // Handle $event, ideally by dispatching a queued job keyed on webhook-id.
+
+        return response()->noContent();
+    }
+}
+```
+
+Use `$request->getContent()`, not `$request->all()` or `$request->json()`, and exclude the
+route from CSRF protection. Retries of the same message keep the same `webhook-id`: use it to
+ignore duplicates.
+
 ## Development
 
 ```bash
