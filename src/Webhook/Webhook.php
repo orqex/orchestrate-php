@@ -39,9 +39,9 @@ final class Webhook
     private readonly \Closure $now;
 
     /**
-     * @param null|\Closure(): int $now Current Unix time in seconds; defaults to time().
+     * @param null|\Closure(): int $now current Unix time in seconds; defaults to time()
      *
-     * @throws WebhookVerificationException When the secret or the tolerance is malformed.
+     * @throws WebhookVerificationException when the secret or the tolerance is malformed
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -58,6 +58,32 @@ final class Webhook
     }
 
     /**
+     * Keep the signing secret out of var_dump, dd() and Laravel's exception pages.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'secret'           => self::SECRET_PREFIX . '***',
+            'toleranceSeconds' => $this->toleranceSeconds,
+        ];
+    }
+
+    /**
+     * Never serialise the signing secret: a cached or queued payload must not carry it.
+     *
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        throw new InvalidArgumentException(
+            'An Orqex webhook verifier must not be serialised: it holds a signing secret. '
+            . 'Rebuild it from configuration instead.',
+        );
+    }
+
+    /**
      * Verify a delivery and return its decoded JSON payload.
      *
      * Header names are matched case-insensitively. Values may be plain strings
@@ -66,9 +92,9 @@ final class Webhook
      *
      * @param array<string, mixed> $headers
      *
-     * @return array<array-key, mixed>
-     *
      * @throws WebhookVerificationException
+     *
+     * @return array<array-key, mixed>
      */
     public function verify(string $payload, array $headers): array
     {
@@ -102,39 +128,13 @@ final class Webhook
     /**
      * Verify a PSR-7 request (a `ServerRequestInterface` included).
      *
-     * @return array<array-key, mixed>
-     *
      * @throws WebhookVerificationException
+     *
+     * @return array<array-key, mixed>
      */
     public function verifyRequest(RequestInterface $request): array
     {
         return $this->verify((string) $request->getBody(), $request->getHeaders());
-    }
-
-    /**
-     * Keep the signing secret out of var_dump, dd() and Laravel's exception pages.
-     *
-     * @return array<string, mixed>
-     */
-    public function __debugInfo(): array
-    {
-        return [
-            'secret'           => self::SECRET_PREFIX . '***',
-            'toleranceSeconds' => $this->toleranceSeconds,
-        ];
-    }
-
-    /**
-     * Never serialise the signing secret: a cached or queued payload must not carry it.
-     *
-     * @return array<string, mixed>
-     */
-    public function __serialize(): array
-    {
-        throw new InvalidArgumentException(
-            'An Orqex webhook verifier must not be serialised: it holds a signing secret. '
-            . 'Rebuild it from configuration instead.',
-        );
     }
 
     private function decodeSecret(#[\SensitiveParameter] string $secret): string
