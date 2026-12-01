@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 While the SDK is on the `0.x` line, a breaking change bumps the minor version.
 
+## [0.4.0](https://github.com/orqex/orchestrate-php/compare/v0.3.0...v0.4.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **webhook:** Orqex no longer sends the x-orqex-signature header. Webhooks are signed with Standard Webhooks headers and a per-URL whsec_ secret from the dashboard; receivers must switch to Webhook::verify().
+
+### Features
+
+* **webhook:** verify standard webhooks signatures ([#7](https://github.com/orqex/orchestrate-php/issues/7)) ([b1f38b7](https://github.com/orqex/orchestrate-php/commit/b1f38b7a838e34d72371e0d34fbdd541093f9723))
+
 ## [0.3.0](https://github.com/orqex/orchestrate-php/compare/v0.2.0...v0.3.0) (2026-08-07)
 
 
